@@ -162,6 +162,36 @@ async fn a_silent_service_ends_at_the_limit_and_holds_up_nothing_else() {
     rig.hear("after", speak("local", "en")).await;
 }
 
+/// The store stops waiting when the request expires, so the answer must come before that.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_is_answered_before_it_expires() {
+    let rig = Rig::start(quick(), Files::new()).await;
+    rig.web.now(|asked| if asked.path.contains("/text:") { Say::Nothing } else { well(asked) });
+    let sent = std::time::Instant::now();
+    rig.send_for(6, "hurried", speak("google", "he"));
+    rig.until("it is answered", |r| !r.replies("hurried").is_empty()).await;
+    assert!(sent.elapsed() < Duration::from_secs(6), "answered after {:?}", sent.elapsed());
+    assert_eq!(rig.replies("hurried")[0]["reason"], "unreachable");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_whose_answer_nobody_can_match_costs_nothing() {
+    let rig = Rig::start(quick(), Files::new()).await;
+    let options = SendOptions::default().expiry(30).response_topic(&rig.topic("Event"));
+    assert!(rig.broker.send_with(&rig.topic("Command"), speak("google", "he").to_string(), &options));
+    rig.hear("after", speak("google", "he")).await;
+    assert_eq!(rig.web.asked("/v1/text:").len(), 1, "the request without an id was paid for");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_refused_while_speaking_shows_in_the_state() {
+    let rig = Rig::start(quick(), Files::new()).await;
+    rig.web.now(|asked| if asked.path.starts_with("/v1/") { Say::Json(403, json!({"error": {"message": "revoked"}})) } else { well(asked) });
+    assert_eq!(rig.ask("1", speak("google", "he")).await["reason"], "unauthorized");
+    let off = json!({"ready": false, "reason": "unauthorized", "languages": []});
+    rig.until("the refusal is reported", |r| r.state("google").unwrap() == off).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_repeated_id_is_not_spoken_again() {
     let rig = Rig::start(quick(), Files::new()).await;
@@ -195,14 +225,27 @@ async fn the_longest_speech_fits_one_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn no_log_line_holds_a_key_or_the_text() {
+async fn no_log_line_or_failure_holds_a_key_or_the_text() {
     let mut rig = Rig::start(quick(), Files::new()).await;
     rig.hear("1", speak("google", "he")).await;
     rig.hear("2", speak("local", "en")).await;
-    rig.web.now(|asked| if asked.path.contains("/text") { Say::Json(500, json!({"error": {"message": GOOGLE_KEY}})) } else { well(asked) });
-    rig.ask("3", speak("google", "he")).await;
+    // A service that quotes what it was sent.
+    rig.web.now(|asked| {
+        let quote = format!("cannot say {} with {GOOGLE_KEY}", asked.body);
+        match asked.path.as_str() {
+            path if path.starts_with("/v1/text:") => Say::Json(400, json!({"error": {"status": "INVALID_ARGUMENT", "message": quote}})),
+            path if path.starts_with("/v1/text-to") => Say::Json(400, json!({"detail": {"status": "bad_text", "message": quote}})),
+            _ => well(asked),
+        }
+    });
+    for (id, service, code) in [("3", "google", "INVALID_ARGUMENT"), ("4", "elevenlabs", "bad_text")] {
+        let answer = rig.ask(id, speak(service, "he")).await;
+        assert_eq!(answer["detail"], format!("the service answered 400 ({code})"));
+    }
     assert!(rig.running.take().unwrap().stop().await);
-    let lines: Vec<String> = rig.log.records().iter().filter(|r| r.level <= tracing::Level::INFO).map(|r| r.text()).collect();
+    // This crate's own lines at every level; the libraries' up to INFO, the level they run at.
+    let ours = |r: &support::log::Record| r.level <= tracing::Level::INFO || r.target.starts_with("mqtt_speech");
+    let lines: Vec<String> = rig.log.records().iter().filter(|r| ours(r)).map(|r| r.text()).collect();
     assert!(lines.iter().any(|l| l.contains("A request was served")), "the log was not captured: {lines:?}");
     for line in lines {
         assert!(!line.contains("canary") && !line.contains("הדלת"), "{line}");

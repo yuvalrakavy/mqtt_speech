@@ -298,8 +298,13 @@ impl Rig {
 
     /// Publish a command as the store does.
     pub fn send(&self, id: &str, command: Value) {
+        self.send_for(30, id, command);
+    }
+
+    /// The same, from a caller that waits `seconds`.
+    pub fn send_for(&self, seconds: u32, id: &str, command: Value) {
         let options =
-            SendOptions::default().expiry(30).response_topic(&self.topic("Event")).correlation_data(id.to_owned());
+            SendOptions::default().expiry(seconds).response_topic(&self.topic("Event")).correlation_data(id.to_owned());
         assert!(self.broker.send_with(&self.topic("Command"), command.to_string(), &options));
     }
 

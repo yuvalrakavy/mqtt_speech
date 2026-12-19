@@ -30,18 +30,19 @@ impl ElevenLabs {
         ElevenLabs { url: url.to_owned(), key_file, model: model.to_owned(), client: http::client() }
     }
 
-    async fn send(&self, request: RequestBuilder, key: &Key) -> Result<Reply, Failure> {
+    /// `quotable`: the request holds no text to speak.
+    async fn send(&self, request: RequestBuilder, key: &Key, quotable: bool) -> Result<Reply, Failure> {
         let reply = http::send(request.header("xi-api-key", key.header()?)).await?;
         if reply.ok() {
             return Ok(reply);
         }
-        Err(refusal(&reply, key))
+        Err(refusal(&reply, key, quotable))
     }
 
     /// The language codes the model speaks.
     async fn languages(&self, key: &Key) -> Result<Vec<String>, Failure> {
         // WAIT: speech-service
-        let models = self.send(self.client.get(format!("{}/v1/models", self.url)), key).await?.json();
+        let models = self.send(self.client.get(format!("{}/v1/models", self.url)), key, true).await?.json();
         let Some(model) = models.as_array().into_iter().flatten().find(|m| m["model_id"] == self.model.as_str()) else {
             return Err(Failure::new(Reason::ServiceFailed, format!("ElevenLabs has no model {}", self.model)));
         };
@@ -58,7 +59,7 @@ impl ElevenLabs {
                 request = request.query(&[("next_page_token", token)]);
             }
             // WAIT: speech-service
-            let mut page = self.send(request, key).await?.json();
+            let mut page = self.send(request, key, true).await?.json();
             if let Value::Array(voices) = page["voices"].take() {
                 found.extend(voices);
             }
@@ -71,7 +72,7 @@ impl ElevenLabs {
     }
 }
 
-fn refusal(reply: &Reply, key: &Key) -> Failure {
+fn refusal(reply: &Reply, key: &Key, quotable: bool) -> Failure {
     let body = reply.json();
     let detail = &body["detail"];
     let status = detail["status"].as_str().or(detail["code"].as_str()).unwrap_or("");
@@ -82,7 +83,7 @@ fn refusal(reply: &Reply, key: &Key) -> Failure {
         _ => Reason::ServiceFailed,
     };
     let message = detail["message"].as_str().or(detail.as_str()).unwrap_or(status);
-    http::failure(reason, reply.status, message, key)
+    http::Refusal { reason, status: reply.status, code: status, message }.failure(quotable, key)
 }
 
 /// Every voice speaks every language of the model; it is native to the ones it is verified in.
@@ -142,7 +143,7 @@ impl Service for ElevenLabs {
             // The id is in the catalog, so it is ElevenLabs' own and safe in a path.
             let url = format!("{}/v1/text-to-speech/{}?output_format=mp3_44100_96", self.url, speech.voice.id);
             // WAIT: speech-service
-            let reply = self.send(self.client.post(url).json(&body), &key).await?;
+            let reply = self.send(self.client.post(url).json(&body), &key, false).await?;
             if reply.body.is_empty() {
                 return Err(Failure::new(Reason::ServiceFailed, "ElevenLabs sent no audio"));
             }

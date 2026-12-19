@@ -24,6 +24,8 @@ use tracing_subscriber::registry::LookupSpan;
 #[derive(Debug, Clone)]
 pub struct Record {
     pub level: Level,
+    /// The module it was logged in.
+    pub target: String,
     pub kind: String,
     pub fields: BTreeMap<String, String>,
 }
@@ -200,7 +202,7 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Recorder {
             }
         }
         let kind = fields.0.get("kind").cloned().unwrap_or_default();
-        let record = Record { level: *event.metadata().level(), kind, fields: fields.0 };
+        let record = Record { level: *event.metadata().level(), target: event.metadata().target().to_owned(), kind, fields: fields.0 };
         {
             let mut all = everything_sink().lock().unwrap_or_else(|p| p.into_inner());
             if all.len() < EVERYTHING_CAP {

@@ -22,7 +22,7 @@ and each load of a service's voices runs in a helper of its own, so none of thes
 
 | Key | Kind | Waits on | Argument |
 |---|---|---|---|
-| `speech-service` | bounded | an online service's answer, or the local speech program | Every one is inside the request's limit (25 s) or the load's (20 s), both set in `driver.rs`. On expiry the work is dropped: an HTTP connection is closed, a program is killed (`kill_on_drop`), and the request is answered `unreachable`. |
+| `speech-service` | bounded | an online service's answer, or the local speech program | Every one is inside the request's limit (25 s, or three seconds before the request expires) or the load's (20 s), both set in `driver.rs`. On expiry the work is dropped: an HTTP connection is closed, a program is killed (`kill_on_drop`), and the request is answered `unreachable`. |
 | `speech-file` | bounded | the disk: a key file, or the sound the local program wrote | On the blocking threads, inside the same two limits. On expiry the request is answered `unreachable`; a read that never returns holds one blocking thread; the kit's shutdown does not wait for it. |
 | `speech-convert` | bounded | converting a sound to the stored format | On a blocking thread, inside the request's limit. On expiry the request is answered `unreachable` and the result is thrown away. It is computation on at most 32 MB and 10 minutes of sound and waits on nothing. |
 | `speech-state-lock` | acyclic | what is known of one service (`Slot::known`) | Held for a few assignments: never across an await (`lib.rs` denies clippy's `await_holding_lock`), no other lock taken under it, nothing logged or reported under it. |
@@ -41,7 +41,7 @@ not-waits = sleep, sleep_until, yield_now
 speech-convert src/driver.rs Slot::serve
 speech-file src/key.rs Key::read
 speech-file src/local.rs <Local as Service>::speak
-speech-service src/driver.rs <SpeechDriver as DeviceDriver>::execute
+speech-service src/driver.rs <SpeechDriver as DeviceDriver>::execute_with_context
 speech-service src/driver.rs Slot::catalog
 speech-service src/driver.rs Slot::load
 speech-service src/driver.rs Slot::serve
@@ -57,6 +57,7 @@ speech-service src/http.rs send
 speech-service src/local.rs <Local as Service>::load
 speech-service src/local.rs <Local as Service>::speak
 speech-service src/local.rs Local::run
+speech-state-lock src/driver.rs Slot::ask_again
 speech-state-lock src/driver.rs Slot::catalog
 speech-state-lock src/driver.rs Slot::due
 speech-state-lock src/driver.rs Slot::load

@@ -26,16 +26,17 @@ impl Google {
         Google { url: url.to_owned(), key_file, client: http::client() }
     }
 
-    async fn send(&self, request: RequestBuilder, key: &Key) -> Result<Value, Failure> {
+    /// `quotable`: the request holds no text to speak.
+    async fn send(&self, request: RequestBuilder, key: &Key, quotable: bool) -> Result<Value, Failure> {
         let reply = http::send(request.header("X-Goog-Api-Key", key.header()?)).await?;
         if reply.ok() {
             return Ok(reply.json());
         }
-        Err(refusal(&reply, key))
+        Err(refusal(&reply, key, quotable))
     }
 }
 
-fn refusal(reply: &Reply, key: &Key) -> Failure {
+fn refusal(reply: &Reply, key: &Key, quotable: bool) -> Failure {
     let body = reply.json();
     let error = &body["error"];
     let bad_key = error["details"].as_array().is_some_and(|all| all.iter().any(|d| d["reason"] == "API_KEY_INVALID"));
@@ -45,7 +46,8 @@ fn refusal(reply: &Reply, key: &Key) -> Failure {
         429 => Reason::LimitReached,
         _ => Reason::ServiceFailed,
     };
-    http::failure(reason, reply.status, error["message"].as_str().unwrap_or(""), key)
+    let text = |name: &str| error[name].as_str().unwrap_or("");
+    http::Refusal { reason, status: reply.status, code: text("status"), message: text("message") }.failure(quotable, key)
 }
 
 /// A voice named `he-IL-Chirp3-HD-Kore`. Google also lists voices by a bare name, which need a
@@ -84,7 +86,7 @@ impl Service for Google {
         Box::pin(async {
             let key = Key::read(&self.key_file).await?;
             // WAIT: speech-service
-            let answer = self.send(self.client.get(format!("{}/v1/voices", self.url)), &key).await?;
+            let answer = self.send(self.client.get(format!("{}/v1/voices", self.url)), &key, true).await?;
             let mut voices: Vec<Voice> = answer["voices"].as_array().into_iter().flatten().filter_map(voice).collect();
             if voices.is_empty() {
                 return Err(Failure::new(Reason::ServiceFailed, "Google listed no voices"));
@@ -108,7 +110,7 @@ impl Service for Google {
                 "audioConfig": audio,
             });
             // WAIT: speech-service
-            let answer = self.send(self.client.post(format!("{}/v1/text:synthesize", self.url)).json(&body), &key).await?;
+            let answer = self.send(self.client.post(format!("{}/v1/text:synthesize", self.url)).json(&body), &key, false).await?;
             let audio = answer["audioContent"].as_str().unwrap_or("");
             base64::engine::general_purpose::STANDARD
                 .decode(audio)

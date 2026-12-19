@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use mqtt_bridge_kit::{
     CommandCall, CommandClass, CommandReply, CommandSpec, DeviceDriver, DriverInfo, LinkContext, LinkError, LinkHandle, OpError,
-    PropertyMap, Reporter, Scope, TargetState, Timing,
+    PropertyMap, Reporter, RequestContext, Scope, TargetState, Timing,
 };
 use serde_json::{json, Value};
 use tokio::sync::Semaphore;
@@ -24,6 +24,8 @@ pub const AUDIO: &str = "Audio";
 const MAX_AUDIO: usize = 4 * 1024 * 1024;
 /// The largest voice list, leaving room for the reply's own fields in 100,000 bytes.
 const MAX_LIST: usize = 99_000;
+/// How long before the caller stops waiting an answer leaves, at the latest.
+const MARGIN: Duration = Duration::from_secs(3);
 /// How long a request's id is remembered.
 const REMEMBERED: Duration = Duration::from_secs(600);
 
@@ -69,6 +71,8 @@ struct Known {
     failure: Option<Failure>,
     /// When the last load ended.
     at: Option<Instant>,
+    /// Something since then says the load's answer no longer holds.
+    overdue: bool,
 }
 
 impl Known {
@@ -87,7 +91,7 @@ impl Slot {
     fn due(&self, keep: Duration) -> bool {
         // WAIT: speech-state-lock
         let known = self.known.lock().unwrap();
-        known.failure.is_some() || known.at.is_none_or(|at| at.elapsed() >= keep)
+        known.overdue || known.failure.is_some() || known.at.is_none_or(|at| at.elapsed() >= keep)
     }
 
     fn state(&self) -> Option<TargetState> {
@@ -117,7 +121,7 @@ impl Slot {
                     known.failure = Some(failure.clone());
                 }
             }
-            known.at = Some(Instant::now());
+            (known.at, known.overdue) = (Some(Instant::now()), false);
             (before, known.state())
         };
         report.state(name, state, false);
@@ -130,6 +134,13 @@ impl Slot {
             }
         }
         loaded
+    }
+
+    /// The service no longer takes the key: it is due now, and its state follows.
+    fn ask_again(&self) {
+        // WAIT: speech-state-lock
+        let mut known = self.known.lock().unwrap();
+        (known.catalog, known.overdue) = (None, true);
     }
 
     async fn catalog(&self, limits: Limits, report: &Reporter) -> Result<Arc<Catalog>, Failure> {
@@ -163,7 +174,15 @@ impl Slot {
                 voice.check(&options)?;
                 let speech = Speech { language: &language, text: &text, voice: &voice, options: &options };
                 // WAIT: speech-service
-                let audio = self.service.speak(speech).await?;
+                let audio = match self.service.speak(speech).await {
+                    Ok(audio) => audio,
+                    Err(failure) => {
+                        if matches!(failure.reason, Reason::NotSetUp | Reason::Unauthorized) {
+                            self.ask_again();
+                        }
+                        return Err(failure);
+                    }
+                };
                 // WAIT: speech-convert
                 let sound = tokio::task::spawn_blocking(move || sound_codec::convert(&audio)).await;
                 match sound {
@@ -291,10 +310,19 @@ impl DeviceDriver for SpeechDriver {
         Ok(())
     }
 
-    async fn execute(&mut self, _: Option<&str>, call: &CommandCall) -> Result<Option<Value>, OpError> {
+    async fn execute(&mut self, target: Option<&str>, call: &CommandCall) -> Result<Option<Value>, OpError> {
+        self.execute_with_context(target, call, &RequestContext::default()).await
+    }
+
+    async fn execute_with_context(&mut self, _: Option<&str>, call: &CommandCall, context: &RequestContext) -> Result<Option<Value>, OpError> {
         let Some(link) = self.link.clone() else { return Err(OpError::Rejected("the bridge is stopping".into())) };
         let Some(reply) = link.report().command_reply() else { return Err(OpError::Rejected("the command has no reply".into())) };
-        if reply.correlation().map(<[u8]>::to_owned).is_some_and(|id| self.repeated(&id)) {
+        // An answer nobody can match is not worth paying for.
+        let Some(id) = reply.correlation().map(<[u8]>::to_owned) else {
+            answer(reply, Err(Failure::new(Reason::Malformed, "the request has no correlation data")));
+            return Ok(None);
+        };
+        if self.repeated(&id) {
             info!(command = %call.command, "A repeated request is not served again");
             reply.silence();
             return Ok(None);
@@ -315,11 +343,13 @@ impl DeviceDriver for SpeechDriver {
             }
         };
         let (limits, report, command) = (self.limits, link.report().clone(), call.command.clone());
+        let expires = context.deadline().and_then(|at| at.checked_sub(MARGIN)).map(Instant::from_std);
+        let end = expires.map_or(Instant::now() + limits.request, |at| at.min(Instant::now() + limits.request));
         link.spawn_transient(async move {
             let _permit = permit;
             let started = Instant::now();
             // WAIT: speech-service
-            let served = match tokio::time::timeout(limits.request, slot.serve(request, limits, &report)).await {
+            let served = match tokio::time::timeout_at(end, slot.serve(request, limits, &report)).await {
                 Ok(served) => served,
                 Err(_) => Err(Failure::new(Reason::Unreachable, "the service did not answer in time")),
             };

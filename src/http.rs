@@ -56,9 +56,26 @@ pub async fn send(request: RequestBuilder) -> Result<Reply, Failure> {
     Ok(Reply { status, body })
 }
 
-/// A failure with the service's own message, cut short and without the key.
-pub fn failure(reason: Reason, status: u16, message: &str, key: &Key) -> Failure {
-    let message: String = key.scrub(message).chars().take(MAX_DETAIL).collect();
-    let detail = if message.is_empty() { format!("the service answered {status}") } else { message };
-    Failure::new(reason, detail)
+/// What a service said when it refused.
+pub struct Refusal<'a> {
+    pub reason: Reason,
+    pub status: u16,
+    /// The service's name for the error.
+    pub code: &'a str,
+    pub message: &'a str,
+}
+
+impl Refusal<'_> {
+    /// The failure to report. The service's own message may quote what it was sent, so it is used
+    /// only when that held no text to speak (`quotable`), cut short and without the key.
+    pub fn failure(&self, quotable: bool, key: &Key) -> Failure {
+        let message: String = key.scrub(self.message).chars().take(MAX_DETAIL).collect();
+        let named = !self.code.is_empty() && self.code.len() <= 60 && self.code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        let detail = match (quotable && !message.is_empty(), named) {
+            (true, _) => message,
+            (false, true) => format!("the service answered {} ({})", self.status, self.code),
+            (false, false) => format!("the service answered {}", self.status),
+        };
+        Failure::new(self.reason, detail)
+    }
 }

@@ -46,14 +46,15 @@ The contract is the section "The Speech pair" of the store's MQTT bridge guide. 
 | `Audio/speech` | the answer to `speak`: an MP3, with the request's correlation data |
 | the request's response topic | the answer to `voices`, and every failure: `{"ok":false,"reason":"limit_reached","detail":"…"}` |
 
-- A request is answered within 25 seconds. At most 10 are served at once; the next is refused with `busy`.
+- A request is answered within 25 seconds, and three seconds before it expires. At most 10 are served at once; the next is refused with `busy`.
 - A request whose correlation data came in the last 10 minutes is a repeat. It is not spoken or answered again.
-- The sound is MP3 at 44.1 kHz, as [`sound_codec`](https://github.com/yuvalrakavy/home_crates) makes it, at most 4 MB.
-- The text is never logged.
+- The sound is MP3 at 44.1 kHz, as [`sound_codec`](https://github.com/yuvalrakavy/home_crates) makes it, at most 4 MiB.
+- The text is never logged, and no failure quotes it.
 
 ## Limits
 
-- The services' voices are read again every six hours, and whenever a voice list is asked for.
+- The services' voices are read again about every six hours, and whenever a voice list is asked for.
+- A request that runs out of time no longer counts among the 10, though converting its sound may go on for a moment.
 - A Google voice that needs a separate model name is not listed.
 - The Mac's `say` obeys commands such as `[[slnc 500]]` inside a text.
 

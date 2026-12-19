@@ -3,7 +3,7 @@
 <!--
   Starts the bridge at login and keeps it running. Not installed by the repository.
 
-  Replace /path/to with the checkout's folder in all four places, run `cargo build release` there, then:
+  Replace /path/to with the checkout's folder in all four places, run `cargo build -r` there, then:
     mkdir -p logs
     cp launchd/com.villarakavy.mqtt-speech.plist ~/Library/LaunchAgents/
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.villarakavy.mqtt-speech.plist
