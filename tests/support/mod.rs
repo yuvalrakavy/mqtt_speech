@@ -269,6 +269,7 @@ impl Rig {
             Box::new(Local::new(Program::Say, files.path("say"))),
         ];
         let bridge = Bridge::new("Speech").root(&root).instance("speech").broker(&broker.address());
+        let bridge = bridge.request_lifetime_limit(mqtt_speech::driver::LIFETIME);
         let running = bridge.start(SpeechDriver::new(services, limits)).expect("the bridge starts");
         let rig = Rig { broker, web, files, log, running: Some(running), root };
         for service in ["google", "elevenlabs", "local"] {

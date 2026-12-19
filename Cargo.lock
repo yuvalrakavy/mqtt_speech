@@ -660,6 +660,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 [[package]]
 name = "lock-order"
 version = "0.1.0"
+source = "git+https://github.com/yuvalrakavy/tracing-init.git?rev=871f708612368b579a59ff7dd20c225876446ee4#871f708612368b579a59ff7dd20c225876446ee4"
 dependencies = [
  "libc",
  "tokio",
@@ -716,6 +717,7 @@ dependencies = [
 [[package]]
 name = "mqtt-bridge-kit"
 version = "0.1.0"
+source = "git+https://github.com/yuvalrakavy/tracing-init.git?rev=871f708612368b579a59ff7dd20c225876446ee4#871f708612368b579a59ff7dd20c225876446ee4"
 dependencies = [
  "bytes",
  "lock-order",
@@ -730,6 +732,7 @@ dependencies = [
 [[package]]
 name = "mqtt-test-broker"
 version = "0.1.0"
+source = "git+https://github.com/yuvalrakavy/tracing-init.git?rev=871f708612368b579a59ff7dd20c225876446ee4#871f708612368b579a59ff7dd20c225876446ee4"
 dependencies = [
  "bytes",
  "rumqttc",
@@ -1995,6 +1998,7 @@ dependencies = [
 [[package]]
 name = "tracing-init"
 version = "0.2.0"
+source = "git+https://github.com/yuvalrakavy/tracing-init.git?rev=871f708612368b579a59ff7dd20c225876446ee4#871f708612368b579a59ff7dd20c225876446ee4"
 dependencies = [
  "bitflags 2.13.2",
  "futures-util",
@@ -2133,6 +2137,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 [[package]]
 name = "wait-lint"
 version = "0.1.0"
+source = "git+https://github.com/yuvalrakavy/tracing-init.git?rev=871f708612368b579a59ff7dd20c225876446ee4#871f708612368b579a59ff7dd20c225876446ee4"
 dependencies = [
  "proc-macro2",
  "syn 2.0.119",

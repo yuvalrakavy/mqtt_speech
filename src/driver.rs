@@ -26,6 +26,8 @@ const MAX_AUDIO: usize = 4 * 1024 * 1024;
 const MAX_LIST: usize = 99_000;
 /// How long before the caller stops waiting an answer leaves, at the latest.
 const MARGIN: Duration = Duration::from_secs(3);
+/// The longest a request lives, counted by the kit from its receipt: [`Limits::request`] and the margin.
+pub const LIFETIME: Duration = Duration::from_secs(28);
 /// How long a request's id is remembered.
 const REMEMBERED: Duration = Duration::from_secs(600);
 

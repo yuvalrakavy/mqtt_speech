@@ -179,6 +179,11 @@ async fn a_request_whose_answer_nobody_can_match_costs_nothing() {
     let rig = Rig::start(quick(), Files::new()).await;
     let options = SendOptions::default().expiry(30).response_topic(&rig.topic("Event"));
     assert!(rig.broker.send_with(&rig.topic("Command"), speak("google", "he").to_string(), &options));
+    let refused = |r: &Rig| {
+        let events = r.broker.received_on(&r.topic("Event"));
+        events.iter().any(|e| e.correlation_data().is_none() && String::from_utf8_lossy(&e.payload).contains("malformed"))
+    };
+    rig.until("it is refused", refused).await;
     rig.hear("after", speak("google", "he")).await;
     assert_eq!(rig.web.asked("/v1/text:").len(), 1, "the request without an id was paid for");
 }

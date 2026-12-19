@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use mqtt_bridge_kit::Bridge;
-use mqtt_speech::{driver::Limits, elevenlabs, google, local::Local, SpeechDriver, VERSION};
+use mqtt_speech::{driver::{Limits, LIFETIME}, elevenlabs, google, local::Local, SpeechDriver, VERSION};
 
 const GOOGLE_KEY: &str = "google-key-file";
 const ELEVENLABS_KEY: &str = "elevenlabs-key-file";
@@ -17,6 +17,7 @@ fn main() -> ExitCode {
         .app_name("mqtt_speech")
         .version(VERSION)
         .instance("speech")
+        .request_lifetime_limit(LIFETIME)
         .option(GOOGLE_KEY, "Google's key, in a file only you can read (~/.config/store-speech/google.key by default)")
         .option(ELEVENLABS_KEY, "ElevenLabs' key, likewise (~/.config/store-speech/elevenlabs.key by default)")
         .option(ELEVENLABS_MODEL, "the ElevenLabs model (eleven_v3 by default)")

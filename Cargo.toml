@@ -9,7 +9,7 @@ repository = "https://github.com/yuvalrakavy/mqtt_speech"
 publish = false
 
 [dependencies]
-mqtt-bridge-kit = { path = "../../tracing-init-reply/mqtt-bridge-kit" }
+mqtt-bridge-kit = { git = "https://github.com/yuvalrakavy/tracing-init.git", rev = "871f708612368b579a59ff7dd20c225876446ee4" }
 sound_codec = { git = "https://github.com/yuvalrakavy/home_crates.git", rev = "a4178d4bb52a8db4202d7b663f3590df6a527358" }
 base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
@@ -19,8 +19,8 @@ tokio = { version = "1.50", features = ["fs", "io-util", "macros", "process", "r
 tracing = "0.1"
 
 [dev-dependencies]
-mqtt-test-broker = { path = "../../tracing-init-reply/mqtt-test-broker" }
-wait-lint = { path = "../../tracing-init-reply/wait-lint" }
+mqtt-test-broker = { git = "https://github.com/yuvalrakavy/tracing-init.git", rev = "871f708612368b579a59ff7dd20c225876446ee4" }
+wait-lint = { git = "https://github.com/yuvalrakavy/tracing-init.git", rev = "871f708612368b579a59ff7dd20c225876446ee4" }
 tokio = { version = "1.50", features = ["full"] }
 tracing-subscriber = "0.3"
 
