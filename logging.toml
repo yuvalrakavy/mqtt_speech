@@ -1,0 +1,14 @@
+# Logging and tracing of mqtt_speech. Found from the folder the bridge runs in, upward.
+
+[logging]
+# Added to the bridge's own log file: GELF (g) and OpenTelemetry (o).
+destination = "+g+o"
+# A destination that cannot start is left out, and the bridge runs without it.
+on_destination_error = "skip"
+
+[logging.gelf]
+address = "127.0.0.1:12201"
+
+[logging.otel]
+endpoint = "http://127.0.0.1:4318"
+transport = "http"

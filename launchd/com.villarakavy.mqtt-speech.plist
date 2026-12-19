@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Starts the bridge at login and keeps it running. Not installed by the repository.
+
+  Replace /path/to with the checkout's folder in all four places, run `cargo build release` there, then:
+    mkdir -p logs
+    cp launchd/com.villarakavy.mqtt-speech.plist ~/Library/LaunchAgents/
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.villarakavy.mqtt-speech.plist
+
+  The keys are in files (see the README), never here.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.villarakavy.mqtt-speech</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/path/to/mqtt_speech/target/release/mqtt_speech</string>
+    <string>--broker</string>
+    <string>localhost</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/path/to/mqtt_speech</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
+  <key>ExitTimeOut</key>
+  <integer>15</integer>
+  <key>StandardOutPath</key>
+  <string>/path/to/mqtt_speech/logs/mqtt_speech.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/path/to/mqtt_speech/logs/mqtt_speech.err.log</string>
+</dict>
+</plist>

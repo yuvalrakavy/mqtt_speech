@@ -1,0 +1,33 @@
+[package]
+name = "mqtt_speech"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "An MQTT bridge that turns text into speech with Google, ElevenLabs or the computer's own voices"
+license = "MIT"
+repository = "https://github.com/yuvalrakavy/mqtt_speech"
+publish = false
+
+[dependencies]
+mqtt-bridge-kit = { path = "../../tracing-init-reply/mqtt-bridge-kit" }
+sound_codec = { git = "https://github.com/yuvalrakavy/home_crates.git", rev = "a4178d4bb52a8db4202d7b663f3590df6a527358" }
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1.50", features = ["fs", "io-util", "macros", "process", "rt", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+mqtt-test-broker = { path = "../../tracing-init-reply/mqtt-test-broker" }
+wait-lint = { path = "../../tracing-init-reply/wait-lint" }
+tokio = { version = "1.50", features = ["full"] }
+tracing-subscriber = "0.3"
+
+# Audio code is tens of times slower unoptimised.
+[profile.dev.package.sound_codec]
+opt-level = 2
+[profile.dev.package.rusty_mp3]
+opt-level = 2
+[profile.dev.package.symphonia-core]
+opt-level = 2
