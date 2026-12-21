@@ -1484,7 +1484,7 @@ dependencies = [
 [[package]]
 name = "sound_codec"
 version = "0.1.0"
-source = "git+https://github.com/yuvalrakavy/home_crates.git?rev=52616d454118924fe67889e3bbee4361109ae23d#52616d454118924fe67889e3bbee4361109ae23d"
+source = "git+https://github.com/yuvalrakavy/home_crates.git?rev=50d8f582997074739419ec435c9e909286f4fd22#50d8f582997074739419ec435c9e909286f4fd22"
 dependencies = [
  "ebur128",
  "rusty_mp3",

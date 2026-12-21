@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 mqtt-bridge-kit = { git = "https://github.com/yuvalrakavy/tracing-init.git", rev = "871f708612368b579a59ff7dd20c225876446ee4" }
-sound_codec = { git = "https://github.com/yuvalrakavy/home_crates.git", rev = "52616d454118924fe67889e3bbee4361109ae23d" }
+sound_codec = { git = "https://github.com/yuvalrakavy/home_crates.git", rev = "50d8f582997074739419ec435c9e909286f4fd22" }
 base64 = "0.22"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde_json = "1"
